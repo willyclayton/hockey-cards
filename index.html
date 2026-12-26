@@ -60,6 +60,7 @@ h2{font-size:26px;margin-top:28px}.foot{font-size:14px;color:var(--dim)}
 <ul class="rows" id="rows"></ul>
 <div id="savedBox" hidden><h2>Saved cards</h2><ul class="rows" id="saved"></ul></div>
 <p class="foot">Everything runs on this device: photos never leave it and there is no account. The scanner reads printed text, so check each card name before you look it up. It never guesses a price. Prices are the ones you find and enter, labelled as a sale, a guide price or an asking price.</p>
+<p class="foot">Player names are checked against a list of NHL players from 1979-80 on. The information used herein was obtained free of charge from and is copyrighted by the Hockey Databank project. For more information about the Hockey Databank project please visit http://sports.groups.yahoo.com/group/hockey-databank. Recent players are from <a href="https://pucknightly.com" rel="noopener" target="_blank">Puck Nightly</a>, CC BY 4.0.</p>
 </section>
 </main>
 
@@ -84,7 +85,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 <div class="mk"><div id="crop"></div><div><h2 id="dName"></h2><p id="dSet"></p></div><button id="close" aria-label="Close">×</button></div>
 <div class="bd">
 <div class="price"><b class="num" id="dPrice"></b></div>
-<p class="src" id="dSrc"></p><p class="warn" id="dWarn"></p>
+<p class="src" id="dSrc"></p><p class="src" id="who" hidden></p><p class="warn" id="dWarn"></p>
 <h2 style="margin-top:8px">1. Check the card</h2>
 <div class="st"><label class="f">Card, fix anything the scan got wrong<input id="desc" autocomplete="off" maxlength="140"></label>
 <label class="f">Grade<select id="grade"><option>Raw</option><option>PSA 10</option><option>PSA 9</option><option>PSA 8</option><option>PSA 7</option><option>BGS 9.5</option><option>BGS 9</option><option>SGC 10</option><option>CGC 10</option></select></label></div>
@@ -105,12 +106,12 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 </div></dialog>
 
 <script type="module">
-import{findCards,flatten}from'./js/detect.js';import{readCard,cardName}from'./js/read.js';
+import{findCards,flatten}from'./js/detect.js';import{readCard,cardName,playerFinder}from'./js/read.js';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=v=>{const n=parseFloat(String(v??'').replace(/[$,\s]/g,''));return isFinite(n)&&n>=0?n:null};
 const usd=n=>n==null?'–':(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
-let cards=[],img='',sample=true,full=null,cur=null,run=0,ocr=null,cam=null,camT=0;
+let cards=[],img='',sample=true,full=null,cur=null,run=0,ocr=null,cam=null,camT=0,find;
 const set={fee:'13.25',ship:'5',...store.get('hcs',{})};
 
 /* Sample page: invented players and prices */
@@ -157,7 +158,7 @@ function open(id){cur=cards.find(c=>c.id==id);if(!cur)return;const c=cur;
 function listing(){const c=cur,n=q(c);$('title').value=(n+(!n||/hockey/i.test(n)?'':' Hockey')).slice(0,80);$('body').value=`${c.name}\n${c.grade=='Raw'?'Ungraded. Please judge condition from the photos.':'Graded '+c.grade+'.'}\nShips in a sleeve and toploader.`;count()}
 const count=()=>$('cnt').textContent=$('title').value.length;
 function fill(){const c=cur,w=[],v=val(c);
- $('dName').textContent=c.name||'Unnamed card';$('dSet').textContent=c.grade=='Raw'?'Ungraded':c.grade;
+ $('dName').textContent=c.name||'Unnamed card';$('dSet').textContent=c.grade=='Raw'?'Ungraded':c.grade;$('who').textContent=c.who||'';$('who').hidden=!c.who;
  $('dPrice').textContent=c.st=='wait'?'Reading…':v!=null?usd(v):'No price yet';
  const s=$('dSrc'),u=link(c.url);s.textContent='';if(v!=null){s.append(kinds[c.kind]);if(u&&c.kind!='own'){const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener';a.textContent=u.hostname.replace(/^www\./,'');s.append(' from ',a)}}
  if(c.guess)w.push(c.name?'The scan read this name off the card and can be wrong. Check the year, set, number and parallel before you look it up.':"Couldn't read this card. Type what it is.");
@@ -172,7 +173,7 @@ function math(){const v=val(cur),f=num($('fee').value)??0,sh=num($('ship').value
  $('even').textContent=net==null?'–':net>0?usd(net):'Not worth selling';$('profit').textContent=p==null?(v==null?'Add a sell price':'Add their price'):(p>0?'+':'')+usd(p);$('profit').className='num '+(p==null?'':p>=0?'up':'down')}
 for(const i of['ask','fee','ship'])$(i).oninput=()=>{if(i=='ask')cur.ask=$(i).value;else{set[i]=$(i).value;store.set('hcs',set)}math();keep()};
 for(const i of['own','kind','url'])$(i).oninput=()=>{const c=cur;if(sample&&c.kind=='sample'&&i!='own')return;c.price=num($('own').value);c.kind=$('kind').value;c.url=$('url').value.trim().slice(0,500);draw();keep()};
-for(const i of['desc','grade'])$(i).oninput=()=>{const c=cur;c.name=$('desc').value.trim();c.grade=$('grade').value;c.guess=false;listing();draw();keep()};
+for(const i of['desc','grade'])$(i).oninput=()=>{const c=cur;if(i=='desc')c.who='';c.name=$('desc').value.trim();c.grade=$('grade').value;c.guess=false;listing();draw();keep()};
 $('title').oninput=count;$('close').onclick=()=>$('sheet').close();$('sheet').onclick=e=>{if(e.target==$('sheet'))$('sheet').close()};
 for(const[b,f]of[['cT','title'],['cB','body']]){const t=$(b).textContent;$(b).onclick=async()=>{try{await navigator.clipboard.writeText($(f).value);$(b).textContent='Copied'}catch{$(f).focus();$(f).select();$(b).textContent='Selected, now copy'}setTimeout(()=>$(b).textContent=t,1800)}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-c]');if(t)open(+t.dataset.c)});
@@ -196,11 +197,11 @@ async function read(me){
  cards=quads(await createImageBitmap(full),full.width,full.height,layout()).map((quad,id)=>({id,quad,name:'',grade:'Raw',guess:true,price:null,kind:'',url:'',ask:'',st:'wait'}));
  draw();busy(true);keep();tell(`Found ${cards.length} card${cards.length>1?'s':''}. Reading the text on ${cards.length>1?'each one':'it'}.`);
  let bad=null;
- try{const w=await reader();
+ try{find??=await fetch('data/players.json').then(r=>r.json()).then(playerFinder).catch(()=>null);const w=await reader();
   for(const c of cards){if(me!=run)return;const v=crop(c,900),x=v.getContext('2d');
-   let r=readCard(lines(await w.recognize(v,{},{blocks:true})));if(me!=run)return;
-   if(!r.player){x.filter='invert(1) grayscale(1) contrast(1.4)';x.drawImage(v,0,0);const r2=readCard(lines(await w.recognize(v,{},{blocks:true})));if(me!=run)return;for(const k in r2)if(!r[k]||r[k]=='Raw')r[k]=r2[k]}
-   c.name=cardName(r);c.grade=[...$('grade').options].some(o=>o.value==r.grade)?r.grade:'Raw';c.st='ok';draw();keep()}}
+   let r=readCard(lines(await w.recognize(v,{},{blocks:true})),find);if(me!=run)return;
+   if(!r.player){x.filter='invert(1) grayscale(1) contrast(1.4)';x.drawImage(v,0,0);const r2=readCard(lines(await w.recognize(v,{},{blocks:true})),find);if(me!=run)return;for(const k in r2)if(!r[k]||r[k]=='Raw')r[k]=r2[k]}
+   c.name=cardName(r);c.who=r.who&&`${r.who[0]} ${r.who[1]} is in the player list: ${({C:'centre',L:'left wing',R:'right wing',D:'defence',G:'goalie',F:'forward'})[r.who[4]]||'skater'}, ${r.who[2]?'NHL '+r.who[2]+(r.who[3]?' to '+r.who[3]:' to now'):'recent NHL player'}.`;c.grade=[...$('grade').options].some(o=>o.value==r.grade)?r.grade:'Raw';c.st='ok';draw();keep()}}
  catch(e){bad=e}
  if(me!=run)return;cards.forEach(c=>c.st='ok');busy(false);draw();keep();
  const n=cards.filter(c=>c.name).length;
