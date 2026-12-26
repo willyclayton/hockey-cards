@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hockey card scanner</title>
+<meta name="description" content="A phone tool for hockey card collectors and flippers. Take or upload a photo of a binder page or a single card; it finds each card and reads its text on your phone, links you to sold prices, works out profit after selling fees, and drafts an eBay listing. Free, no account. Looks like a card photo with black price pills and a slide-up sheet. Also called a card price scanner or binder scanner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1524);--ink:light-dark(#0c1b33,#f1f5fb);--dim:light-dark(#55627a,#a3b1c8);--line:light-dark(#d8dee8,#263650);--blue:light-dark(#003e8a,#0a4da6);--link:light-dark(#003e8a,#8fbcff);--red:#cf142b;--up:light-dark(#0a7a41,#4fd38c);--down:light-dark(#b01024,#ff8793);--field:light-dark(#f3f5f8,#15233a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.btn{min-height:48px;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer;background:var(--field);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
+.pri{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid #ffb81c;outline-offset:2px}
+a{color:var(--link)}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--blue);color:#fff;border-bottom:6px solid var(--red);padding:16px max(16px,4vw)}
+header h1{font-size:34px}
+main{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr)}
+#stage{position:relative;background:#10151d;overflow:hidden;align-self:start}
+#stage img,#stage video,#art svg{display:block;width:100%;height:auto}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lines polygon{fill:none;stroke:#fff;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+#lines .top{stroke:#ff3b4f;stroke-width:5}
+#lines .wait{animation:pulse 1.1s infinite alternate}@keyframes pulse{to{opacity:.35}}
+.tag{position:absolute;transform:translate(-50%,-50%);min-height:44px;min-width:44px;padding:0;background:none}
+.tag span{background:#0a0d12ee;color:#fff;border-radius:8px;padding:3px 9px;font-size:clamp(14px,3.9vw,20px);white-space:nowrap}
+.tag.top span{background:var(--red)}
+#sweep{position:absolute;inset:0 0 auto;height:5px;background:#ff3b4f;box-shadow:0 0 24px 6px #ff3b4f99;animation:sw 2.2s infinite alternate ease-in-out}@keyframes sw{to{top:99%}}
+.side{padding:16px max(16px,4vw) 40px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}.side{padding:28px}.tag span{font-size:19px}}
+</style>
+<header><h1>Hockey card scanner</h1></header>
+<main>
+<div id="stage"><img id="photo" alt="Your scanned cards" hidden><video id="cam" playsinline muted hidden></video><div id="art"></div><svg id="lines" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg><div id="tags"></div><div id="sweep" hidden></div></div>
+
+<style>
+.act{display:grid;grid-template-columns:1fr 1fr;gap:10px}.act>:only-child,.act .wide{grid-column:1/-1}
+.lay{margin-top:12px}
+#file{position:absolute;width:1px;height:1px;opacity:0}#file:focus-visible+label{outline:3px solid #ffb81c;outline-offset:2px}
+#msg{margin:12px 0 0;color:var(--dim)}#msg.bad{color:var(--down)}
+.sum{display:grid;grid-template-columns:1.3fr 1.3fr 1fr;gap:12px;margin:20px 0 6px}
+.sum b{display:block;font-size:34px}.sum span{font-size:14px;color:var(--dim)}
+.rows{list-style:none;margin:0;padding:0}
+.rows li{border-top:1px solid var(--line);display:flex;align-items:center}
+.row{flex:1;background:none;border-radius:0;padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;text-align:left;font-weight:500}
+.row small{color:var(--dim);font-size:14px;font-weight:400}.row b{font-size:17px}.row .num{font-size:23px;text-align:right}.row small:last-child{text-align:right}
+h2{font-size:26px;margin-top:28px}.foot{font-size:14px;color:var(--dim)}
+</style>
+<section class="side">
+<div class="act"><div id="pick"><input type="file" id="file" accept="image/jpeg,image/png,image/webp"><label class="btn pri" for="file" style="width:100%">Scan a photo</label></div><button id="live">Use camera</button><button id="snap" class="pri" hidden>Capture</button><button id="stop" hidden>Stop</button><button id="demo" class="wide" hidden>See sample</button></div>
+<label class="f lay" id="layBox" hidden>Cards in this photo<select id="lay"><option value="auto">Find them for me</option><option value="1x1">1 card</option><option value="2x2">4, a 2 by 2 page</option><option value="3x3">9, a 3 by 3 page</option><option value="3x4">12, 3 across and 4 down</option></select></label>
+<p id="msg" role="status"></p>
+<div class="sum"><div><b class="num" id="s1"></b><span>Priced total</span></div><div><b class="num" id="s2"></b><span>Top card</span></div><div><b class="num" id="s3"></b><span>Priced</span></div></div>
+<ul class="rows" id="rows"></ul>
+<div id="savedBox" hidden><h2>Saved cards</h2><ul class="rows" id="saved"></ul></div>
+<p class="foot">Everything runs on this device: photos never leave it and there is no account. The scanner reads printed text, so check each card name before you look it up. It never guesses a price. Prices are the ones you find and enter, labelled as a sale, a guide price or an asking price.</p>
+</section>
+</main>
+
+<style>
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;max-height:92dvh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0}
+dialog::backdrop{background:#050a12b0}
+@media(min-width:700px){dialog{margin:auto;border-radius:22px}}
+.mk{background:var(--blue);color:#fff;padding:18px 20px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center}
+#crop{width:74px;height:104px;border-radius:6px;object-fit:cover;background:#0005;overflow:hidden}#crop svg{width:100%;height:100%;display:block}
+.mk h2{font-size:27px;margin:0}.mk p{margin:2px 0 0;font-size:15px}.mk button{background:#ffffff26;color:#fff;padding:0;width:48px;align-self:start;font-size:22px}
+.bd{padding:16px 20px 28px}
+.price{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px}.price .num{font-size:50px}.src{margin:2px 0 6px;font-size:15px}
+.warn{background:light-dark(#fff1cc,#40310a);padding:9px 12px;border-radius:8px;font-size:15px;margin:10px 0}
+.lk{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+.f input,.f select,.f textarea{background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:8px 11px;font-size:16px;color:var(--ink);width:100%}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pf{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding:9px 0}.pf .num{font-size:32px}.pf .num.up{color:var(--up)}.pf .num.down{color:var(--down)}
+.st{display:grid;gap:10px;margin-top:12px}.bd h2{margin-top:24px;font-size:24px}
+</style>
+<dialog id="sheet" aria-labelledby="dName">
+<div class="mk"><div id="crop"></div><div><h2 id="dName"></h2><p id="dSet"></p></div><button id="close" aria-label="Close">×</button></div>
+<div class="bd">
+<div class="price"><b class="num" id="dPrice"></b></div>
+<p class="src" id="dSrc"></p><p class="warn" id="dWarn"></p>
+<h2 style="margin-top:8px">1. Check the card</h2>
+<div class="st"><label class="f">Card, fix anything the scan got wrong<input id="desc" autocomplete="off" maxlength="140"></label>
+<label class="f">Grade<select id="grade"><option>Raw</option><option>PSA 10</option><option>PSA 9</option><option>PSA 8</option><option>PSA 7</option><option>BGS 9.5</option><option>BGS 9</option><option>SGC 10</option><option>CGC 10</option></select></label></div>
+<h2>2. Look it up</h2>
+<div class="lk"><a class="btn" id="lSold" rel="noopener" target="_blank">eBay sold</a><a class="btn" id="lGuide" rel="noopener" target="_blank">SportsCardsPro</a></div>
+<h2>3. Enter what you found</h2>
+<div class="st"><div class="lk" style="margin:0"><label class="f">Price $<input id="own" inputmode="decimal" autocomplete="off"></label><label class="f">What kind of price<select id="kind"><option value="">Pick one</option><option value="sold">A recent sale</option><option value="guide">A price guide</option><option value="asking">An asking price</option><option value="own">My own number</option></select></label></div>
+<label class="f">Link to where you saw it<input id="url" inputmode="url" autocomplete="off" placeholder="https://"></label></div>
+<h2>Should you buy it?</h2>
+<div class="g3 st"><label class="f">Their price $<input id="ask" inputmode="decimal" autocomplete="off"></label><label class="f">Selling fee %<input id="fee" inputmode="decimal"></label><label class="f">Shipping $<input id="ship" inputmode="decimal"></label></div>
+<div class="pf"><span>Your profit</span><b class="num" id="profit"></b></div>
+<div class="pf"><span>Break-even buy price</span><b class="num" id="even"></b></div>
+<h2>List it</h2>
+<div class="st"><label class="f"><span>Title, <span id="cnt"></span> of 80</span><input id="title" maxlength="80"></label><label class="f">Description<textarea id="body" rows="5"></textarea></label>
+<div class="lk" style="margin:0"><button id="cT">Copy title</button><button id="cB">Copy description</button></div>
+<a class="btn pri" id="lSell" href="https://www.ebay.com/sl/sell" rel="noopener" target="_blank">Open eBay to list</a>
+<button id="save" hidden>Save card</button></div>
+</div></dialog>
+
+<script type="module">
+import{findCards,flatten}from'./js/detect.js';import{readCard,cardName}from'./js/read.js';
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const num=v=>{const n=parseFloat(String(v??'').replace(/[$,\s]/g,''));return isFinite(n)&&n>=0?n:null};
+const usd=n=>n==null?'–':(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
+let cards=[],img='',sample=true,full=null,cur=null,run=0,ocr=null,cam=null,camT=0;
+const set={fee:'13.25',ship:'5',...store.get('hcs',{})};
+
+/* Sample page: invented players and prices */
+const S=[['Eli Varga','2023-24','Northern Ice','14','','',0.35,'#0d5c8c'],['Mats Lindqvor','2022-23','Northern Ice','88','','',0.5,'#b3202c'],['Cole Hartigan','2023-24','Blue Line','201','Rookie Class','RC',412,'#e0a100'],['Teo Marchetti','2021-22','Blue Line','61','','',1.25,'#51318f'],['Jonas Reik','2023-24','Frozen Pond','7','Foil','',6.8,'#0b7a75'],['Sam Oduya-Bell','2020-21','Northern Ice','119','','',0.25,'#c4561a'],['Dmitri Kasnov','2022-23','Frozen Pond','33','Red /99','',38.5,'#a3122a'],['Wes Tolliver','2021-22','Blue Line','240','Rookie Class','RC',18.75,'#1b3f94'],['Aksel Norum','2023-24','Northern Ice','52','','',0.4,'#2e4a5f']];
+const cx=i=>50+(i%3)*275,cy=i=>50+(i/3|0)*378;
+const face=(i)=>{const s=S[i],c=s[7],f=i%2?'translate(250 0) scale(-1 1)':'';return `<rect width="250" height="348" rx="9" fill="#fbfcfe"/><rect x="9" y="9" width="232" height="330" rx="4" fill="${c}"/><svg x="17" y="17" width="216" height="262" viewBox="17 17 216 262"><rect x="17" y="17" width="216" height="262" fill="url(#ice)"/><path d="M17 150H233V166H17z" fill="${c}" opacity=".25"/><path d="M17 236H233V244H17z" fill="#cf142b" opacity=".75"/><g transform="${f}"><ellipse cx="120" cy="262" rx="78" ry="8" fill="#0c1b33" opacity=".18"/><path d="M96 168 66 218 48 250 70 256 92 222 122 184zM124 168 150 210 166 250 188 246 172 200 148 160z" fill="#16233b"/><path d="M40 250h36l4 8H42zM160 250h38l-4 8h-32z" fill="#8b9ab0"/><path d="M88 96C112 76 148 84 158 108L154 172C132 190 104 188 88 172z" fill="${c}"/><path d="M89 146 156 146 155 158 89 158z" fill="#fff"/><path d="M96 98 62 132 86 164 100 154 86 134 110 118z" fill="${c}"/><path d="M150 100 178 136 146 164 134 154 154 136 140 116z" fill="${c}"/><path d="M70 122 L214 246 224 246" stroke="#3b2a1c" stroke-width="7" fill="none"/><path d="M206 242h26v10h-20z" fill="#111"/><circle cx="92" cy="160" r="11" fill="#16233b"/><circle cx="139" cy="160" r="11" fill="#16233b"/><circle cx="126" cy="70" r="19" fill="#e2b392"/><path d="M103 70C102 40 148 38 150 66L146 70 122 64 112 78z" fill="#fff"/><path d="M103 70C102 40 148 38 150 66L128 60z" fill="${c}"/></g><ellipse cx="${i%2?30:222}" cy="262" rx="9" ry="4" fill="#111"/></svg><text x="125" y="306" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="700" font-size="27" fill="#fff">${s[0]}</text><text x="125" y="328" text-anchor="middle" font-family="Barlow,sans-serif" font-size="15" fill="#fff">${s[2]} ${s[3]}${s[5]?' · Rookie':''}</text>`};
+const defs='<defs><linearGradient id="ice" x2="0" y2="1"><stop stop-color="#9fb9d4"/><stop offset=".5" stop-color="#dfeaf4"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>';
+const demoSvg=()=>`<svg viewBox="0 0 900 1200" role="img" aria-label="Sample binder page of nine invented hockey cards">${defs}<rect width="900" height="1200" fill="#2a3442"/><g transform="rotate(-3 450 600)"><rect x="14" y="16" width="872" height="1166" rx="20" fill="#121822"/>${S.map((s,i)=>`<g transform="translate(${cx(i)} ${cy(i)})"><rect x="-9" y="-9" width="268" height="366" rx="8" fill="#1f2937"/>${face(i)}<path d="M0 0H95L0 190z" fill="#fff" opacity=".1"/></g>`).join('')}</g></svg>`;
+const rot=(x,y)=>{const a=-3*Math.PI/180,p=x-450,q=y-600;return[(450+p*Math.cos(a)-q*Math.sin(a))/.9,(600+p*Math.sin(a)+q*Math.cos(a))/1.2]};
+function demo(){run++;halt();sample=true;img='';full=null;busy(false);
+ cards=S.map((s,i)=>{const x=cx(i),y=cy(i);return{id:i,name:cardName({year:s[1],set:s[2]+(s[4]?' '+s[4]:''),number:s[3],player:s[0],rookie:!!s[5]}),grade:'Raw',guess:false,quad:[rot(x,y),rot(x+250,y),rot(x+250,y+348),rot(x,y+348)],price:s[6],kind:'sample',url:'',st:'ok',ask:i==2?'300':''}});
+ tell('Sample page: made-up players and prices. Scan a binder page or a single card to try yours.');draw()}
+
+/* Naming and prices. A price only counts once it has a label. */
+const q=c=>c.name+(c.grade!='Raw'?' '+c.grade:'');
+const val=c=>c.kind&&c.price!=null?c.price:null;
+const link=u=>{try{const x=new URL(String(u).trim());return x.protocol=='https:'?x:null}catch{return null}};
+const kinds={sold:'Recent sale',guide:'Price guide',asking:'Asking price, not a sale',own:'Your own number, not a comp',sample:'Made-up sample price'};
+const short={sold:'Sale',guide:'Guide',asking:'Asking',own:'Yours',sample:'Sample'};
+const tagText=c=>c.st=='wait'?'…':val(c)!=null?usd(val(c)):'Add price';
+const best=()=>cards.reduce((b,c)=>val(c)!=null&&(!b||val(c)>val(b))?c:b,null);
+
+/* Render */
+function tell(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+function busy(b){$('sweep').hidden=!(b&&!cards.length);$('stop').hidden=!(b||cam);$('stop').textContent=cam?'Cancel':'Stop';$('snap').hidden=!cam;$('pick').hidden=$('live').hidden=!!(b||cam);$('demo').hidden=!!(b||cam||sample);$('layBox').hidden=!!(b||cam||sample)}
+function draw(){
+ $('photo').hidden=sample||!!cam;$('cam').hidden=!cam;if(sample&&!cam){if(!$('art').innerHTML)$('art').innerHTML=demoSvg()}else{$('art').innerHTML='';if(img&&$('photo').src!==img)$('photo').src=img}
+ const b=best();
+ $('lines').innerHTML=cards.map(c=>`<polygon class="${c==b?'top':''} ${c.st=='wait'?'wait':''}" points="${c.quad.map(p=>p.map(n=>n.toFixed(1)).join()).join(' ')}"/>`).join('');
+ $('tags').innerHTML=cam?'':cards.map(c=>{const m=k=>c.quad.reduce((a,p)=>a+p[k],0)/40;return`<button class="tag ${c==b?'top':''}" data-c="${c.id}" style="left:${m(0)}%;top:${m(1)}%" aria-label="${esc((c.name||'Unnamed card')+', '+tagText(c))}"><span>${esc(tagText(c))}</span></button>`}).join('');
+ const pr=cards.filter(c=>val(c)!=null);
+ $('s1').textContent=pr.length?usd(pr.reduce((a,c)=>a+val(c),0)):'–';$('s2').textContent=b?usd(val(b)):'–';$('s3').textContent=pr.length+' of '+cards.length;
+ $('rows').innerHTML=cam?'':[...cards].sort((x,y)=>(val(y)??-1)-(val(x)??-1)).map(c=>`<li><button class="row" data-c="${c.id}"><b>${esc(c.name||'Unnamed card')}</b><span class="num">${esc(tagText(c))}</span><small>${c.st=='wait'?'Reading':c.guess?(c.name?'Check this name':'Tap to name it'):esc(c.grade=='Raw'?'Ungraded':c.grade)}</small><small>${val(c)!=null?short[c.kind]:''}</small></button></li>`).join('');
+ if(cur&&$('sheet').open)fill();
+}
+const toPx=c=>c.quad.map(p=>[p[0]*full.width/1000,p[1]*full.height/1000]);
+function crop(c,h){if(!full)return null;const z=toPx(c),wide=Math.hypot(z[1][0]-z[0][0],z[1][1]-z[0][1])>Math.hypot(z[3][0]-z[0][0],z[3][1]-z[0][1])*1.15,v=document.createElement('canvas');v.width=wide?h:Math.round(h*5/7);v.height=wide?Math.round(h*5/7):h;v.getContext('2d').putImageData(flatten(full,z,v.width,v.height),0,0);return v}
+
+/* Sheet */
+function open(id){cur=cards.find(c=>c.id==id);if(!cur)return;const c=cur;
+ $('ask').value=c.ask||'';$('own').value=c.kind=='sample'||c.price==null?'':c.price;$('kind').value=kinds[c.kind]&&c.kind!='sample'?c.kind:'';$('url').value=c.url||'';$('fee').value=set.fee;$('ship').value=set.ship;$('desc').value=c.name;$('grade').value=c.grade;if(!$('grade').value)$('grade').value=c.grade='Raw';
+ const box=$('crop');box.innerHTML='';if(sample)box.innerHTML=`<svg viewBox="0 0 250 348">${face(c.id)}</svg>`;else{const v=crop(c,420);if(v){v.style.cssText='width:100%;height:100%;object-fit:contain';box.append(v)}}
+ listing();$('save').textContent='Save card';fill();if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0}
+function listing(){const c=cur,n=q(c);$('title').value=(n+(!n||/hockey/i.test(n)?'':' Hockey')).slice(0,80);$('body').value=`${c.name}\n${c.grade=='Raw'?'Ungraded. Please judge condition from the photos.':'Graded '+c.grade+'.'}\nShips in a sleeve and toploader.`;count()}
+const count=()=>$('cnt').textContent=$('title').value.length;
+function fill(){const c=cur,w=[],v=val(c);
+ $('dName').textContent=c.name||'Unnamed card';$('dSet').textContent=c.grade=='Raw'?'Ungraded':c.grade;
+ $('dPrice').textContent=c.st=='wait'?'Reading…':v!=null?usd(v):'No price yet';
+ const s=$('dSrc'),u=link(c.url);s.textContent='';if(v!=null){s.append(kinds[c.kind]);if(u&&c.kind!='own'){const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener';a.textContent=u.hostname.replace(/^www\./,'');s.append(' from ',a)}}
+ if(c.guess)w.push(c.name?'The scan read this name off the card and can be wrong. Check the year, set, number and parallel before you look it up.':"Couldn't read this card. Type what it is.");
+ if(c.price!=null&&!c.kind)w.push('Pick what kind of price this is so it can be counted.');
+ if(v!=null&&c.kind=='asking')w.push('This is a listing price. Sold prices are often lower.');
+ if(v!=null&&['sold','guide','asking'].includes(c.kind)&&!u)w.push(c.url?'That link needs to start with https://':'No source link yet. Paste the page you saw this on so you can check it later.');
+ $('dWarn').textContent=w.join(' ');$('dWarn').hidden=!w.length;
+ const e=encodeURIComponent(q(c));for(const[i,h]of[['lSold','https://www.ebay.com/sch/i.html?_nkw='+e+'&LH_Sold=1&LH_Complete=1'],['lGuide','https://www.sportscardspro.com/search-products?type=prices&q='+e]]){const a=$(i);if(c.name)a.href=h;else a.removeAttribute('href');a.setAttribute('aria-disabled',!c.name);a.style.opacity=c.name?'':'.45'}
+ $('save').hidden=sample||!c.name;math()}
+function math(){const v=val(cur),f=num($('fee').value)??0,sh=num($('ship').value)??0,a=num($('ask').value);
+ const net=v==null?null:v-v*f/100-(v>10?.4:.3)-sh,p=net==null||a==null?null:net-a;
+ $('even').textContent=net==null?'–':net>0?usd(net):'Not worth selling';$('profit').textContent=p==null?(v==null?'Add a sell price':'Add their price'):(p>0?'+':'')+usd(p);$('profit').className='num '+(p==null?'':p>=0?'up':'down')}
+for(const i of['ask','fee','ship'])$(i).oninput=()=>{if(i=='ask')cur.ask=$(i).value;else{set[i]=$(i).value;store.set('hcs',set)}math();keep()};
+for(const i of['own','kind','url'])$(i).oninput=()=>{const c=cur;if(sample&&c.kind=='sample'&&i!='own')return;c.price=num($('own').value);c.kind=$('kind').value;c.url=$('url').value.trim().slice(0,500);draw();keep()};
+for(const i of['desc','grade'])$(i).oninput=()=>{const c=cur;c.name=$('desc').value.trim();c.grade=$('grade').value;c.guess=false;listing();draw();keep()};
+$('title').oninput=count;$('close').onclick=()=>$('sheet').close();$('sheet').onclick=e=>{if(e.target==$('sheet'))$('sheet').close()};
+for(const[b,f]of[['cT','title'],['cB','body']]){const t=$(b).textContent;$(b).onclick=async()=>{try{await navigator.clipboard.writeText($(f).value);$(b).textContent='Copied'}catch{$(f).focus();$(f).select();$(b).textContent='Selected, now copy'}setTimeout(()=>$(b).textContent=t,1800)}}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-c]');if(t)open(+t.dataset.c)});
+
+/* Scanning, all on this device */
+const errs={image_rejected:"That photo couldn't be opened. Try a JPEG or PNG.",ocr_missing:"The text reader didn't load, so cards are outlined but not named. Check that the vendor folder is being served.",no_camera:"Couldn't open the camera. Allow camera access, or use Scan a photo.",insecure:'The live camera needs an https address. Scan a photo works everywhere and can open your camera too.'};
+const why=e=>errs[e?.code]||'Something went wrong mid-scan. Try again.';
+const load=src=>new Promise((r,j)=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>j({code:'image_rejected'});i.src=src});
+const shrink=(src,w,h,max)=>{const k=Math.min(1,max/Math.max(w,h)),v=document.createElement('canvas');v.width=Math.max(1,Math.round(w*k));v.height=Math.max(1,Math.round(h*k));const x=v.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,v.width,v.height);return[v,x]};
+const quads=(src,w,h,layout)=>{const[v,x]=shrink(src,w,h,480);return findCards(x.getImageData(0,0,v.width,v.height),layout).map(z=>z.map(p=>[Math.min(1000,Math.max(0,p[0]*1000/v.width)),Math.min(1000,Math.max(0,p[1]*1000/v.height))]))};
+const layout=()=>$('lay').value=='auto'?'auto':$('lay').value.split('x').map(Number);
+function halt(){ocr?.then(w=>w.terminate()).catch(()=>{});ocr=null;if(cam){clearInterval(camT);cam.getTracks().forEach(t=>t.stop());cam=null;$('cam').srcObject=null}}
+function reader(){const base=new URL('vendor/tesseract/',location.href).href;
+ return ocr||=(async()=>{if(!window.Tesseract)await new Promise((r,j)=>{const s=document.createElement('script');s.src=base+'tesseract.min.js';s.onload=r;s.onerror=()=>j({code:'ocr_missing'});document.head.append(s)});
+  try{return await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,errorHandler:()=>{}})}catch{throw{code:'ocr_missing'}}})()}
+async function scan(src,w,h){const me=++run;halt();
+ try{const[v,x]=shrink(src,w,h,1600);full=x.getImageData(0,0,v.width,v.height);img=v.toDataURL('image/jpeg',.82);sample=false;cards=[];cur=null;$('lay').value='auto';await read(me)}
+ catch(e){if(me==run){tell(why(e),1);busy(false);draw()}}}
+async function read(me){
+ cards=[];draw();busy(true);tell('Finding the cards.');await new Promise(r=>setTimeout(r,30));
+ cards=quads(await createImageBitmap(full),full.width,full.height,layout()).map((quad,id)=>({id,quad,name:'',grade:'Raw',guess:true,price:null,kind:'',url:'',ask:'',st:'wait'}));
+ draw();busy(true);keep();tell(`Found ${cards.length} card${cards.length>1?'s':''}. Reading the text on ${cards.length>1?'each one':'it'}.`);
+ let bad=null;
+ try{const w=await reader();
+  for(const c of cards){if(me!=run)return;const v=crop(c,900),x=v.getContext('2d');
+   let r=readCard(lines(await w.recognize(v,{},{blocks:true})));if(me!=run)return;
+   if(!r.player){x.filter='invert(1) grayscale(1) contrast(1.4)';x.drawImage(v,0,0);const r2=readCard(lines(await w.recognize(v,{},{blocks:true})));if(me!=run)return;for(const k in r2)if(!r[k]||r[k]=='Raw')r[k]=r2[k]}
+   c.name=cardName(r);c.grade=[...$('grade').options].some(o=>o.value==r.grade)?r.grade:'Raw';c.st='ok';draw();keep()}}
+ catch(e){bad=e}
+ if(me!=run)return;cards.forEach(c=>c.st='ok');busy(false);draw();keep();
+ const n=cards.filter(c=>c.name).length;
+ bad?tell(why(bad),1):tell(`Done. Read a name on ${n} of ${cards.length}. Tap a card to check it and look up its price.`+(cards.length==1?' If this photo has more than one card, pick how many below.':''))}
+const lines=r=>(r.data.blocks||[]).flatMap(b=>b.paragraphs).flatMap(p=>p.lines).map(l=>({text:l.text.trim(),conf:l.confidence,h:l.bbox.y1-l.bbox.y0}));
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f);try{const im=await load(u);await scan(im,im.naturalWidth,im.naturalHeight)}catch(x){tell(why(x),1)}finally{URL.revokeObjectURL(u)}};
+$('lay').onchange=()=>{if(full&&!sample){halt();read(++run)}};
+$('stop').onclick=()=>{const wasCam=cam;run++;halt();cards.forEach(c=>c.st='ok');busy(false);if(wasCam){cards=[];start(store.get('hcs-scan'))}else{tell('Stopped.');draw();keep()}};
+$('demo').onclick=demo;
+
+/* Live camera: outlines cards as you aim, then Capture runs a normal scan */
+$('live').onclick=async()=>{
+ if(!navigator.mediaDevices?.getUserMedia){tell(errs[isSecureContext?'no_camera':'insecure'],1);return}
+ run++;halt();
+ try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch{tell(errs.no_camera,1);return}
+ const v=$('cam');v.srcObject=cam;await v.play().catch(()=>{});cards=[];cur=null;busy(false);draw();tell('Aim at a page or a card. Outlines show what will be scanned.');
+ camT=setInterval(()=>{if(!v.videoWidth)return;cards=quads(v,v.videoWidth,v.videoHeight,'auto').map((quad,id)=>({id,quad,st:'ok'}));draw()},350)};
+$('snap').onclick=()=>{const v=$('cam');if(v.videoWidth)scan(v,v.videoWidth,v.videoHeight)};
+
+/* Saved cards, kept in this browser */
+let gone={};const savedList=()=>store.get('hcs-saved',[]);
+$('save').onclick=()=>{const c=cur,u=link(c.url);$('save').textContent=store.set('hcs-saved',[...savedList(),{id:crypto.randomUUID(),name:q(c),price:val(c),kind:val(c)!=null?c.kind:'',url:u&&c.kind!='own'?u.href:'',paid:num(c.ask),at:Date.now()}])?'Saved':"Couldn't save, storage is full";saved()};
+function saved(){const d=savedList();$('savedBox').hidden=!d.length;$('saved').innerHTML=d.sort((a,b)=>b.at-a.at).map(r=>{const u=link(r.url);return`<li><div class="row"><b>${esc(r.name)}</b><span class="num">${esc(usd(r.price??null))}</span><small>${esc(new Date(r.at).toLocaleDateString())}${r.paid!=null?', their price '+esc(usd(r.paid)):''}</small><small>${esc(short[r.kind]||'')}${u?` <a href="${esc(u.href)}" target="_blank" rel="noopener">Source</a>`:''}</small></div><button data-del="${esc(r.id)}" aria-label="Remove ${esc(r.name)}" style="background:none;padding:0 0 0 12px">${gone[r.id]?'Sure?':'×'}</button></li>`}).join('')}
+$('saved').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const i=b.dataset.del;if(!gone[i]){gone[i]=1;b.textContent='Sure?';setTimeout(()=>{delete gone[i];saved()},3000)}else{delete gone[i];store.set('hcs-saved',savedList().filter(r=>r.id!=i));saved()}};
+
+/* Start, and bring back the last scan after a reload */
+function keep(){if(!sample&&!cam&&img)store.set('hcs-scan',{cards,img})||store.set('hcs-scan',null)}
+async function start(d){if(d?.cards?.length&&d.img){try{const im=await load(d.img),[v,x]=shrink(im,im.naturalWidth,im.naturalHeight,1600);full=x.getImageData(0,0,v.width,v.height);({cards,img}=d);cards.forEach(c=>c.st='ok');sample=false;busy(false);tell('Your last scan.');draw();return}catch{}}demo()}
+saved();start(store.get('hcs-scan'));
+</script></body></html>
