@@ -78,8 +78,10 @@ parallels. A card that isn't on the checklist can still be typed in by hand.
 Run against real photos from the nhl-card-db repository (not stored here):
 
 - 37 phone photos of single cards on a table (300 px wide, with glare): the card
-  was outlined in all 37 and the player's full name read on 23, surname on 3 more.
-- 49 catalog scans, one per set (about 250 px wide): a name was read on 14.
+  was outlined in all 37 and the player's full name read on 25, surname on 2 more.
+- 49 catalog scans, one per set (about 250 px wide): a name was read on 15.
+- One graded card in a slab on a granite counter: the whole photo was outlined,
+  not the card, but the label and name were still read.
 
 Both sets are far smaller than a real phone photo, which should read better.
 Binder pages have only been tested with generated images.

@@ -86,14 +86,14 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 <div class="mk"><div id="crop"></div><div><h2 id="dName"></h2><p id="dSet"></p></div><button id="close" aria-label="Close">×</button></div>
 <div class="bd">
 <div class="price"><b class="num" id="dPrice"></b></div>
-<p class="src" id="dSrc"></p><p class="src" id="who" hidden></p><p class="warn" id="dWarn"></p>
-<h2 style="margin-top:8px">1. Check the card</h2>
+<p class="src" id="dSrc"></p>
+<div class="st"><a class="btn pri" id="lSold" rel="noopener" target="_blank">See sold prices on eBay</a><a class="btn" id="lGuide" rel="noopener" target="_blank">See the SportsCardsPro price guide</a></div>
+<p class="src" id="who" hidden></p><p class="warn" id="dWarn"></p>
+<h2 style="margin-top:8px">Is this the right card?</h2>
 <div class="st"><label class="f">Card, fix anything the scan got wrong<input id="desc" autocomplete="off" maxlength="140"></label>
 <div id="picks" hidden><p class="foot" style="margin:0 0 6px">Cards on the checklist that match. Tap the right one.</p><div id="pickList"></div></div>
 <label class="f">Grade<select id="grade"><option>Raw</option><option>PSA 10</option><option>PSA 9</option><option>PSA 8</option><option>PSA 7</option><option>BGS 9.5</option><option>BGS 9</option><option>SGC 10</option><option>CGC 10</option></select></label></div>
-<h2>2. Look it up</h2>
-<div class="lk"><a class="btn" id="lSold" rel="noopener" target="_blank">eBay sold</a><a class="btn" id="lGuide" rel="noopener" target="_blank">SportsCardsPro</a></div>
-<h2>3. Enter what you found</h2>
+<h2>Enter the price you found</h2>
 <div class="st"><div class="lk" style="margin:0"><label class="f">Price $<input id="own" inputmode="decimal" autocomplete="off"></label><label class="f">What kind of price<select id="kind"><option value="">Pick one</option><option value="sold">A recent sale</option><option value="guide">A price guide</option><option value="asking">An asking price</option><option value="own">My own number</option></select></label></div>
 <label class="f">Link to where you saw it<input id="url" inputmode="url" autocomplete="off" placeholder="https://"></label></div>
 <h2>Should you buy it?</h2>
@@ -103,7 +103,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 <h2>List it</h2>
 <div class="st"><label class="f"><span>Title, <span id="cnt"></span> of 80</span><input id="title" maxlength="80"></label><label class="f">Description<textarea id="body" rows="5"></textarea></label>
 <div class="lk" style="margin:0"><button id="cT">Copy title</button><button id="cB">Copy description</button></div>
-<a class="btn pri" id="lSell" href="https://www.ebay.com/sl/sell" rel="noopener" target="_blank">Open eBay to list</a>
+<a class="btn" id="lSell" href="https://www.ebay.com/sl/sell" rel="noopener" target="_blank">Open eBay to list</a>
 <button id="save" hidden>Save card</button></div>
 </div></dialog>
 
@@ -133,7 +133,7 @@ const val=c=>c.kind&&c.price!=null?c.price:null;
 const link=u=>{try{const x=new URL(String(u).trim());return x.protocol=='https:'?x:null}catch{return null}};
 const kinds={sold:'Recent sale',guide:'Price guide',asking:'Asking price, not a sale',own:'Your own number, not a comp',sample:'Made-up sample price'};
 const short={sold:'Sale',guide:'Guide',asking:'Asking',own:'Yours',sample:'Sample'};
-const tagText=c=>c.st=='wait'?'…':val(c)!=null?usd(val(c)):'Add price';
+const tagText=c=>c.st=='wait'?'…':val(c)!=null?usd(val(c)):'Find price';
 const best=()=>cards.reduce((b,c)=>val(c)!=null&&(!b||val(c)>val(b))?c:b,null);
 
 /* Render */
@@ -156,7 +156,7 @@ function crop(c,h){if(!full)return null;const z=toPx(c),wide=Math.hypot(z[1][0]-
 
 /* Sheet */
 function open(id){cur=cards.find(c=>c.id==id);if(!cur)return;const c=cur;
- $('ask').value=c.ask||'';$('own').value=c.kind=='sample'||c.price==null?'':c.price;$('kind').value=kinds[c.kind]&&c.kind!='sample'?c.kind:'';$('url').value=c.url||'';$('fee').value=set.fee;$('ship').value=set.ship;$('desc').value=c.name;$('grade').value=c.grade;if(!$('grade').value)$('grade').value=c.grade='Raw';
+ $('ask').value=c.ask||'';$('own').value=c.kind=='sample'||c.price==null?'':c.price;$('kind').value=kinds[c.kind]&&c.kind!='sample'?c.kind:'';$('url').value=c.url||'';$('fee').value=set.fee;$('ship').value=set.ship;$('desc').value=c.name;if(![...$('grade').options].some(o=>o.value==c.grade))$('grade').add(new Option(c.grade));$('grade').value=c.grade;
  const box=$('crop');box.innerHTML='';if(sample)box.innerHTML=`<svg viewBox="0 0 250 348">${face(c.id)}</svg>`;else{const v=crop(c,420);if(v){v.style.cssText='width:100%;height:100%;object-fit:contain';box.append(v)}}
  lists();listing();$('save').textContent='Save card';fill();if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0}
 function listing(){const c=cur,n=q(c);$('title').value=(n+(!n||/hockey/i.test(n)?'':' Hockey')).slice(0,80);$('body').value=`${c.name}\n${c.grade=='Raw'?'Ungraded. Please judge condition from the photos.':'Graded '+c.grade+'.'}\nShips in a sleeve and toploader.`;count()}
@@ -164,8 +164,8 @@ const count=()=>$('cnt').textContent=$('title').value.length;
 function fill(){const c=cur,w=[],v=val(c);
  $('dName').textContent=c.name||'Unnamed card';$('dSet').textContent=c.grade=='Raw'?'Ungraded':c.grade;$('who').textContent=c.who||'';$('who').hidden=!c.who;
  let pk=c.name&&look?look(c.name,60):[];if(pk.some(h=>c.name.startsWith(h.name)))pk=[];$('picks').hidden=!pk.length;$('pickList').innerHTML=pk.map(h=>`<button data-pick="${esc(h.name)}">${esc(h.name)}</button>`).join('');
- $('dPrice').textContent=c.st=='wait'?'Reading…':v!=null?usd(v):'No price yet';
- const s=$('dSrc'),u=link(c.url);s.textContent='';if(v!=null){s.append(kinds[c.kind]);if(u&&c.kind!='own'){const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener';a.textContent=u.hostname.replace(/^www\./,'');s.append(' from ',a)}}
+ $('dPrice').textContent=c.st=='wait'?'Reading…':v!=null?usd(v):'';$('dPrice').parentNode.hidden=c.st!='wait'&&v==null;
+ const s=$('dSrc'),u=link(c.url);s.textContent=v==null&&c.st!='wait'?'This free scanner can\u2019t fetch prices. One tap shows what this card sold for:':'';if(v!=null){s.append(kinds[c.kind]);if(u&&c.kind!='own'){const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener';a.textContent=u.hostname.replace(/^www\./,'');s.append(' from ',a)}}
  if(c.guess)w.push(c.name?'The scan read this name off the card and can be wrong. Check the year, set, number and parallel before you look it up.':"Couldn't read this card. Type what it is.");
  if(c.price!=null&&!c.kind)w.push('Pick what kind of price this is so it can be counted.');
  if(v!=null&&c.kind=='asking')w.push('This is a listing price. Sold prices are often lower.');
@@ -196,7 +196,7 @@ function reader(){const base=new URL('vendor/tesseract/',location.href).href;
  return ocr||=(async()=>{if(!window.Tesseract)await new Promise((r,j)=>{const s=document.createElement('script');s.src=base+'tesseract.min.js';s.onload=r;s.onerror=()=>j({code:'ocr_missing'});document.head.append(s)});
   try{const w=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,errorHandler:()=>{}});await w.setParameters({tessedit_pageseg_mode:'11'});return w}catch{throw{code:'ocr_missing'}}})()}
 async function scan(src,w,h){const me=++run;halt();
- try{const[v,x]=shrink(src,w,h,1600);full=x.getImageData(0,0,v.width,v.height);img=v.toDataURL('image/jpeg',.82);sample=false;cards=[];cur=null;$('lay').value='auto';await read(me)}
+ try{const[v,x]=shrink(src,w,h,2400);full=x.getImageData(0,0,v.width,v.height);img=shrink(v,v.width,v.height,1280)[0].toDataURL('image/jpeg',.8);sample=false;cards=[];cur=null;$('lay').value='auto';await read(me)}
  catch(e){if(me==run){tell(why(e),1);busy(false);draw()}}}
 async function read(me){
  cards=[];draw();busy(true);tell('Finding the cards.');await new Promise(r=>setTimeout(r,30));
@@ -204,14 +204,18 @@ async function read(me){
  draw();busy(true);keep();tell(`Found ${cards.length} card${cards.length>1?'s':''}. Reading the text on ${cards.length>1?'each one':'it'}.`);
  let bad=null;
  try{await lists();const w=await reader();
-  for(const c of cards){if(me!=run)return;const v=crop(c,900),x=v.getContext('2d');
+  for(const c of cards){if(me!=run)return;const z=toPx(c),v=crop(c,Math.round(Math.min(2000,Math.max(900,Math.max(z[3][1]-z[0][1],z[1][0]-z[0][0]))))),x=v.getContext('2d');
    let r=readCard(lines(await w.recognize(v,{},{blocks:true})),find);if(me!=run)return;
    if(!r.player){x.filter='invert(1) grayscale(1) contrast(1.4)';x.drawImage(v,0,0);const r2=readCard(lines(await w.recognize(v,{},{blocks:true})),find);if(me!=run)return;for(const k in r2)if(!r[k]||r[k]=='Raw')r[k]=r2[k]}
-   c.name=cardName(r);const hit=look?.(c.name,1)[0];if(hit?.exact)c.name=hit.name+(r.rookie?' RC':'')+(r.serial?' '+r.serial:'');c.who=r.who&&`${r.who[0]} ${r.who[1]} is in the player list: ${({C:'centre',L:'left wing',R:'right wing',D:'defence',G:'goalie',F:'forward'})[r.who[4]]||'skater'}, ${r.who[2]?'NHL '+r.who[2]+(r.who[3]?' to '+r.who[3]:' to now'):'recent NHL player'}.`;c.grade=[...$('grade').options].some(o=>o.value==r.grade)?r.grade:'Raw';c.st='ok';draw();keep()}}
+   // Still no name: the text is probably small in the photo. Read it again in four enlarged, overlapping pieces.
+   if(!r.player){const src=crop(c,v.height),all=[];for(const[tx,ty]of[[0,0],[.4,0],[0,.4],[.4,.4]]){tell('Looking closer at the small print.');const t=document.createElement('canvas'),k=Math.min(2,2200/(src.height*.6));t.width=Math.round(src.width*.6*k);t.height=Math.round(src.height*.6*k);t.getContext('2d').drawImage(src,src.width*tx,src.height*ty,src.width*.6,src.height*.6,0,0,t.width,t.height);all.push(...lines(await w.recognize(t,{},{blocks:true})));if(me!=run)return}
+    const r3=readCard(all,find);for(const k in r3)if(!r[k]||r[k]=='Raw')r[k]=r3[k]}
+   c.name=cardName(r);const hit=look?.(c.name,1)[0];if(hit?.exact)c.name=hit.name+(r.rookie?' RC':'')+(r.serial?' '+r.serial:'');c.who=r.who&&`${r.who[0]} ${r.who[1]} is in the player list: ${({C:'centre',L:'left wing',R:'right wing',D:'defence',G:'goalie',F:'forward'})[r.who[4]]||'skater'}, ${r.who[2]?'NHL '+r.who[2]+(r.who[3]?' to '+r.who[3]:' to now'):'recent NHL player'}.`;c.grade=r.grade;c.st='ok';draw();keep()}}
  catch(e){bad=e}
  if(me!=run)return;cards.forEach(c=>c.st='ok');busy(false);draw();keep();
  const n=cards.filter(c=>c.name).length;
- bad?tell(why(bad),1):tell(`Done. Read a name on ${n} of ${cards.length}. Tap a card to check it and look up its price.`+(cards.length==1?' If this photo has more than one card, pick how many below.':''))}
+ bad?tell(why(bad),1):tell(cards.length==1?(n?'Done.':'Done, but the name couldn\u2019t be read.')+' Tap the card to check it and find its price. More than one card in the photo? Pick how many below.':`Done. Read a name on ${n} of ${cards.length}. Tap a card to check it and find its price.`);
+ if(!bad&&cards.length==1)open(cards[0].id)}
 const lines=r=>(r.data.blocks||[]).flatMap(b=>b.paragraphs).flatMap(p=>p.lines).map(l=>({text:l.text.trim(),conf:l.confidence,h:l.bbox.y1-l.bbox.y0}));
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const u=URL.createObjectURL(f);try{const im=await load(u);await scan(im,im.naturalWidth,im.naturalHeight)}catch(x){tell(why(x),1)}finally{URL.revokeObjectURL(u)}};
 $('lay').onchange=()=>{if(full&&!sample){halt();read(++run)}};
