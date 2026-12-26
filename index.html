@@ -54,6 +54,7 @@ h2{font-size:26px;margin-top:28px}.foot{font-size:14px;color:var(--dim)}
 </style>
 <section class="side">
 <div class="act"><div id="pick"><input type="file" id="file" accept="image/jpeg,image/png,image/webp"><label class="btn pri" for="file" style="width:100%">Scan a photo</label></div><button id="live">Use camera</button><button id="snap" class="pri" hidden>Capture</button><button id="stop" hidden>Stop</button><button id="demo" class="wide" hidden>See sample</button></div>
+<div id="seenBox" hidden><p class="foot" style="margin:14px 0 6px">Cards read by the camera. Tap one to see what it sold for on eBay.</p><div id="seen"></div></div>
 <label class="f lay" id="layBox" hidden>Cards in this photo<select id="lay"><option value="auto">Find them for me</option><option value="1x1">1 card</option><option value="2x2">4, a 2 by 2 page</option><option value="3x3">9, a 3 by 3 page</option><option value="3x4">12, 3 across and 4 down</option></select></label>
 <p id="msg" role="status"></p>
 <div class="sum"><div><b class="num" id="s1"></b><span>Priced total</span></div><div><b class="num" id="s2"></b><span>Top card</span></div><div><b class="num" id="s3"></b><span>Priced</span></div></div>
@@ -230,8 +231,20 @@ $('live').onclick=async()=>{
  if(!navigator.mediaDevices?.getUserMedia){tell(errs[isSecureContext?'no_camera':'insecure'],1);return}
  run++;halt();
  try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch{tell(errs.no_camera,1);return}
- const v=$('cam');v.srcObject=cam;await v.play().catch(()=>{});cards=[];cur=null;busy(false);draw();tell('Aim at a page or a card. Outlines show what will be scanned.');
+ const v=$('cam');v.srcObject=cam;await v.play().catch(()=>{});cards=[];cur=null;busy(false);draw();tell('Aim at a card and hold steady. Each name it reads is listed below with a link to eBay sold prices.');seen=new Map();showSeen();watch(run);
  camT=setInterval(()=>{if(!v.videoWidth)return;cards=quads(v,v.videoWidth,v.videoHeight,'auto').map((quad,id)=>({id,quad,st:'ok'}));draw()},350)};
+/* Live reading: while the camera is on, read each outlined card and list the names that match the player list.
+   A name is only listed once it has been read the same way twice, so a one-off misread never shows. */
+let seen=new Map();
+function showSeen(){const d=[...seen.values()].filter(s=>s.n>=2).reverse();$('seenBox').hidden=!d.length;$('seen').innerHTML=d.map(s=>`<a class="btn" style="display:block;margin:0 0 8px;text-align:left" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(s.name)}&LH_Sold=1&LH_Complete=1">${esc(s.name)}<small style="display:block;font-weight:400;opacity:.75">See sold prices on eBay</small></a>`).join('')}
+async function watch(me){const v=$('cam');let w;try{await lists();w=await reader()}catch(e){if(me==run)tell(why(e),1);return}
+ while(cam&&me==run){if(!v.videoWidth){await new Promise(r=>setTimeout(r,300));continue}
+  const[fv,fx]=shrink(v,v.videoWidth,v.videoHeight,1600);full=fx.getImageData(0,0,fv.width,fv.height);
+  for(const c of quads(fv,fv.width,fv.height,'auto').slice(0,9).map(quad=>({quad}))){const t=crop(c,1400);let r;try{r=readCard(lines(await w.recognize(t,{},{blocks:true})),find)}catch{return}if(!cam||me!=run)return;
+   // No name: the print may be small in the frame. Read it again in four enlarged pieces.
+   if(!r.who){const all=[];for(const[tx,ty]of[[0,0],[.4,0],[0,.4],[.4,.4]]){const e=document.createElement('canvas');e.width=Math.round(t.width*1.2);e.height=Math.round(t.height*1.2);e.getContext('2d').drawImage(t,t.width*tx,t.height*ty,t.width*.6,t.height*.6,0,0,e.width,e.height);try{all.push(...lines(await w.recognize(e,{},{blocks:true})))}catch{return}if(!cam||me!=run)return}r=readCard(all,find)}
+   if(!r.player||!r.who)continue;/* only names found in the NHL player list */const k=r.player,name=cardName(r),s=seen.get(k)||{n:0,name};s.n++;if(name.length>s.name.length)s.name=name;seen.delete(k);seen.set(k,s);showSeen()}
+  await new Promise(r=>setTimeout(r,250))}}
 $('snap').onclick=()=>{const v=$('cam');if(v.videoWidth)scan(v,v.videoWidth,v.videoHeight)};
 
 /* Saved cards, kept in this browser */

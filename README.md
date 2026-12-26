@@ -73,6 +73,14 @@ Coverage is uneven: strong for 1989-90 to 1999-00 and 2017-18 to 2025-26, thin
 for 2000 to 2016, and nothing before 1989. Base sets mostly; few inserts and no
 parallels. A card that isn't on the checklist can still be typed in by hand.
 
+## Live camera
+
+With the camera on, each outlined card is read continuously. A name is listed
+under the camera, with a link to its eBay sold listings, only when it matches
+the NHL player list and has been read the same way twice. Fed eight real card
+photos as a fake camera, it listed the right player for six and nothing for
+the other two; it listed none of the invented names on a generated page.
+
 ## Tested on real photos
 
 Run against real photos from the nhl-card-db repository (not stored here):
