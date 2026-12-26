@@ -207,6 +207,9 @@ async function read(me){
   for(const c of cards){if(me!=run)return;const z=toPx(c),v=crop(c,Math.round(Math.min(2000,Math.max(900,Math.max(z[3][1]-z[0][1],z[1][0]-z[0][0]))))),x=v.getContext('2d');
    let r=readCard(lines(await w.recognize(v,{},{blocks:true})),find);if(me!=run)return;
    if(!r.player){x.filter='invert(1) grayscale(1) contrast(1.4)';x.drawImage(v,0,0);const r2=readCard(lines(await w.recognize(v,{},{blocks:true})),find);if(me!=run)return;for(const k in r2)if(!r[k]||r[k]=='Raw')r[k]=r2[k]}
+   // Still no name: the card may be sideways or upside down. Try each turn.
+   if(!r.player)for(const deg of[90,270,180]){tell('Trying the card turned on its side.');const src=crop(c,v.height),t=document.createElement('canvas'),side=deg!=180;t.width=side?src.height:src.width;t.height=side?src.width:src.height;const g=t.getContext('2d');g.translate(t.width/2,t.height/2);g.rotate(deg*Math.PI/180);g.drawImage(src,-src.width/2,-src.height/2);
+    const rt=readCard(lines(await w.recognize(t,{},{blocks:true})),find);if(me!=run)return;if(rt.player){for(const k in r)if(!rt[k]||rt[k]=='Raw')rt[k]=r[k];r=rt;break}}
    // Still no name: the text is probably small in the photo. Read it again in four enlarged, overlapping pieces.
    if(!r.player){const src=crop(c,v.height),all=[];for(const[tx,ty]of[[0,0],[.4,0],[0,.4],[.4,.4]]){tell('Looking closer at the small print.');const t=document.createElement('canvas'),k=Math.min(2,2200/(src.height*.6));t.width=Math.round(src.width*.6*k);t.height=Math.round(src.height*.6*k);t.getContext('2d').drawImage(src,src.width*tx,src.height*ty,src.width*.6,src.height*.6,0,0,t.width,t.height);all.push(...lines(await w.recognize(t,{},{blocks:true})));if(me!=run)return}
     const r3=readCard(all,find);for(const k in r3)if(!r[k]||r[k]=='Raw')r[k]=r3[k]}
