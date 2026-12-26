@@ -29,7 +29,7 @@ needs HTTPS or localhost.
   `vendor/tesseract`, about 15 MB, loaded on the first scan). `js/read.js` turns
   the text into a name using only what is printed: player, season, set, card
   number, serial number, rookie mark and slab grade.
-- The player name is checked against `data/players.json`, a list of 6,439 NHL
+- The player name is checked against `data/players.json`, a list of 6,683 NHL
   players from 1979-80 on. It fixes OCR misspellings and can fill in a first
   name when a card prints only a surname that belongs to one player. It never
   replaces a first name that is printed on the card.
@@ -55,16 +55,11 @@ SportsCardsPro with the card name filled in, then enter what you found:
 The last scan (`hcs-scan`), saved cards (`hcs-saved`) and fee settings (`hcs`)
 are kept in the browser's localStorage on that device.
 
-## Player list sources
+## Player list source
 
-`node tools/build-players.mjs <Master.csv> <players.csv>` rebuilds the list from:
-
-- The Hockey Databank (players through 2017-18). The information used herein was
-  obtained free of charge from and is copyrighted by the Hockey Databank project.
-  For more information about the Hockey Databank project please visit
-  http://sports.groups.yahoo.com/group/hockey-databank
-- Puck Nightly open data, CC BY 4.0, https://pucknightly.com (current and recent
-  players).
+`node tools/fetch-players.mjs` rebuilds the list from the NHL's public roster
+data (`api-web.nhle.com`): everyone on an NHL roster from 1979-80 to the current
+season. It needs network access to `api.nhle.com` and `api-web.nhle.com`.
 
 ## Checklist source and coverage
 
