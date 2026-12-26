@@ -60,7 +60,7 @@ h2{font-size:26px;margin-top:28px}.foot{font-size:14px;color:var(--dim)}
 <ul class="rows" id="rows"></ul>
 <div id="savedBox" hidden><h2>Saved cards</h2><ul class="rows" id="saved"></ul></div>
 <p class="foot">Everything runs on this device: photos never leave it and there is no account. The scanner reads printed text, so check each card name before you look it up. It never guesses a price. Prices are the ones you find and enter, labelled as a sale, a guide price or an asking price.</p>
-<p class="foot">Player names are checked against a list of NHL players from 1979-80 on. The information used herein was obtained free of charge from and is copyrighted by the Hockey Databank project. For more information about the Hockey Databank project please visit http://sports.groups.yahoo.com/group/hockey-databank. Recent players are from <a href="https://pucknightly.com" rel="noopener" target="_blank">Puck Nightly</a>, CC BY 4.0.</p>
+<p class="foot">Player names are checked against a list of NHL players from 1979-80 on. The information used herein was obtained free of charge from and is copyrighted by the Hockey Databank project. For more information about the Hockey Databank project please visit http://sports.groups.yahoo.com/group/hockey-databank. The card checklist (34,547 cards in 124 sets, mostly 1989 to 1999 and 2017 to 2026) is built from the public <a href="https://github.com/jaredquinn88-byte/nhl-card-db" rel="noopener" target="_blank">nhl-card-db</a> catalog and is not complete. Recent players are from <a href="https://pucknightly.com" rel="noopener" target="_blank">Puck Nightly</a>, CC BY 4.0.</p>
 </section>
 </main>
 
@@ -79,6 +79,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 .f input,.f select,.f textarea{background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:46px;padding:8px 11px;font-size:16px;color:var(--ink);width:100%}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .pf{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--line);padding:9px 0}.pf .num{font-size:32px}.pf .num.up{color:var(--up)}.pf .num.down{color:var(--down)}
+#pickList{display:grid;gap:6px;max-height:232px;overflow:auto}#pickList button{justify-content:flex-start;text-align:left;min-height:44px;padding:8px 12px;font-weight:500;font-size:15px}
 .st{display:grid;gap:10px;margin-top:12px}.bd h2{margin-top:24px;font-size:24px}
 </style>
 <dialog id="sheet" aria-labelledby="dName">
@@ -88,6 +89,7 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 <p class="src" id="dSrc"></p><p class="src" id="who" hidden></p><p class="warn" id="dWarn"></p>
 <h2 style="margin-top:8px">1. Check the card</h2>
 <div class="st"><label class="f">Card, fix anything the scan got wrong<input id="desc" autocomplete="off" maxlength="140"></label>
+<div id="picks" hidden><p class="foot" style="margin:0 0 6px">Cards on the checklist that match. Tap the right one.</p><div id="pickList"></div></div>
 <label class="f">Grade<select id="grade"><option>Raw</option><option>PSA 10</option><option>PSA 9</option><option>PSA 8</option><option>PSA 7</option><option>BGS 9.5</option><option>BGS 9</option><option>SGC 10</option><option>CGC 10</option></select></label></div>
 <h2>2. Look it up</h2>
 <div class="lk"><a class="btn" id="lSold" rel="noopener" target="_blank">eBay sold</a><a class="btn" id="lGuide" rel="noopener" target="_blank">SportsCardsPro</a></div>
@@ -106,12 +108,12 @@ label.f{display:grid;gap:4px;font-size:14px;color:var(--dim)}
 </div></dialog>
 
 <script type="module">
-import{findCards,flatten}from'./js/detect.js';import{readCard,cardName,playerFinder}from'./js/read.js';
+import{findCards,flatten}from'./js/detect.js';import{readCard,cardName,playerFinder,cardFinder}from'./js/read.js';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const num=v=>{const n=parseFloat(String(v??'').replace(/[$,\s]/g,''));return isFinite(n)&&n>=0?n:null};
 const usd=n=>n==null?'–':(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const store={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}}};
-let cards=[],img='',sample=true,full=null,cur=null,run=0,ocr=null,cam=null,camT=0,find;
+let cards=[],img='',sample=true,full=null,cur=null,run=0,ocr=null,cam=null,camT=0,find,look,data;
 const set={fee:'13.25',ship:'5',...store.get('hcs',{})};
 
 /* Sample page: invented players and prices */
@@ -135,6 +137,8 @@ const tagText=c=>c.st=='wait'?'…':val(c)!=null?usd(val(c)):'Add price';
 const best=()=>cards.reduce((b,c)=>val(c)!=null&&(!b||val(c)>val(b))?c:b,null);
 
 /* Render */
+/* Player list and card checklist, loaded once when first needed */
+const lists=()=>data||=Promise.all([fetch('data/players.json').then(r=>r.json()).then(playerFinder).catch(()=>null),fetch('data/cards.json').then(r=>r.json()).then(cardFinder).catch(()=>null)]).then(([a,b])=>{find=a;look=b;if(cur&&$('sheet').open)fill()});
 function tell(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
 function busy(b){$('sweep').hidden=!(b&&!cards.length);$('stop').hidden=!(b||cam);$('stop').textContent=cam?'Cancel':'Stop';$('snap').hidden=!cam;$('pick').hidden=$('live').hidden=!!(b||cam);$('demo').hidden=!!(b||cam||sample);$('layBox').hidden=!!(b||cam||sample)}
 function draw(){
@@ -154,11 +158,12 @@ function crop(c,h){if(!full)return null;const z=toPx(c),wide=Math.hypot(z[1][0]-
 function open(id){cur=cards.find(c=>c.id==id);if(!cur)return;const c=cur;
  $('ask').value=c.ask||'';$('own').value=c.kind=='sample'||c.price==null?'':c.price;$('kind').value=kinds[c.kind]&&c.kind!='sample'?c.kind:'';$('url').value=c.url||'';$('fee').value=set.fee;$('ship').value=set.ship;$('desc').value=c.name;$('grade').value=c.grade;if(!$('grade').value)$('grade').value=c.grade='Raw';
  const box=$('crop');box.innerHTML='';if(sample)box.innerHTML=`<svg viewBox="0 0 250 348">${face(c.id)}</svg>`;else{const v=crop(c,420);if(v){v.style.cssText='width:100%;height:100%;object-fit:contain';box.append(v)}}
- listing();$('save').textContent='Save card';fill();if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0}
+ lists();listing();$('save').textContent='Save card';fill();if(!$('sheet').open)$('sheet').showModal();$('sheet').scrollTop=0}
 function listing(){const c=cur,n=q(c);$('title').value=(n+(!n||/hockey/i.test(n)?'':' Hockey')).slice(0,80);$('body').value=`${c.name}\n${c.grade=='Raw'?'Ungraded. Please judge condition from the photos.':'Graded '+c.grade+'.'}\nShips in a sleeve and toploader.`;count()}
 const count=()=>$('cnt').textContent=$('title').value.length;
 function fill(){const c=cur,w=[],v=val(c);
  $('dName').textContent=c.name||'Unnamed card';$('dSet').textContent=c.grade=='Raw'?'Ungraded':c.grade;$('who').textContent=c.who||'';$('who').hidden=!c.who;
+ let pk=c.name&&look?look(c.name,60):[];if(pk.some(h=>c.name.startsWith(h.name)))pk=[];$('picks').hidden=!pk.length;$('pickList').innerHTML=pk.map(h=>`<button data-pick="${esc(h.name)}">${esc(h.name)}</button>`).join('');
  $('dPrice').textContent=c.st=='wait'?'Reading…':v!=null?usd(v):'No price yet';
  const s=$('dSrc'),u=link(c.url);s.textContent='';if(v!=null){s.append(kinds[c.kind]);if(u&&c.kind!='own'){const a=document.createElement('a');a.href=u.href;a.target='_blank';a.rel='noopener';a.textContent=u.hostname.replace(/^www\./,'');s.append(' from ',a)}}
  if(c.guess)w.push(c.name?'The scan read this name off the card and can be wrong. Check the year, set, number and parallel before you look it up.':"Couldn't read this card. Type what it is.");
@@ -174,6 +179,7 @@ function math(){const v=val(cur),f=num($('fee').value)??0,sh=num($('ship').value
 for(const i of['ask','fee','ship'])$(i).oninput=()=>{if(i=='ask')cur.ask=$(i).value;else{set[i]=$(i).value;store.set('hcs',set)}math();keep()};
 for(const i of['own','kind','url'])$(i).oninput=()=>{const c=cur;if(sample&&c.kind=='sample'&&i!='own')return;c.price=num($('own').value);c.kind=$('kind').value;c.url=$('url').value.trim().slice(0,500);draw();keep()};
 for(const i of['desc','grade'])$(i).oninput=()=>{const c=cur;if(i=='desc')c.who='';c.name=$('desc').value.trim();c.grade=$('grade').value;c.guess=false;listing();draw();keep()};
+$('pickList').onclick=e=>{const b=e.target.closest('[data-pick]');if(!b)return;const c=cur;c.name=b.dataset.pick;c.guess=false;c.who='';$('desc').value=c.name;listing();draw();keep();$('sheet').scrollTop=0};
 $('title').oninput=count;$('close').onclick=()=>$('sheet').close();$('sheet').onclick=e=>{if(e.target==$('sheet'))$('sheet').close()};
 for(const[b,f]of[['cT','title'],['cB','body']]){const t=$(b).textContent;$(b).onclick=async()=>{try{await navigator.clipboard.writeText($(f).value);$(b).textContent='Copied'}catch{$(f).focus();$(f).select();$(b).textContent='Selected, now copy'}setTimeout(()=>$(b).textContent=t,1800)}}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-c]');if(t)open(+t.dataset.c)});
@@ -188,7 +194,7 @@ const layout=()=>$('lay').value=='auto'?'auto':$('lay').value.split('x').map(Num
 function halt(){ocr?.then(w=>w.terminate()).catch(()=>{});ocr=null;if(cam){clearInterval(camT);cam.getTracks().forEach(t=>t.stop());cam=null;$('cam').srcObject=null}}
 function reader(){const base=new URL('vendor/tesseract/',location.href).href;
  return ocr||=(async()=>{if(!window.Tesseract)await new Promise((r,j)=>{const s=document.createElement('script');s.src=base+'tesseract.min.js';s.onload=r;s.onerror=()=>j({code:'ocr_missing'});document.head.append(s)});
-  try{return await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,errorHandler:()=>{}})}catch{throw{code:'ocr_missing'}}})()}
+  try{const w=await Tesseract.createWorker('eng',1,{workerPath:base+'worker.min.js',corePath:base,langPath:base,gzip:true,errorHandler:()=>{}});await w.setParameters({tessedit_pageseg_mode:'11'});return w}catch{throw{code:'ocr_missing'}}})()}
 async function scan(src,w,h){const me=++run;halt();
  try{const[v,x]=shrink(src,w,h,1600);full=x.getImageData(0,0,v.width,v.height);img=v.toDataURL('image/jpeg',.82);sample=false;cards=[];cur=null;$('lay').value='auto';await read(me)}
  catch(e){if(me==run){tell(why(e),1);busy(false);draw()}}}
@@ -197,11 +203,11 @@ async function read(me){
  cards=quads(await createImageBitmap(full),full.width,full.height,layout()).map((quad,id)=>({id,quad,name:'',grade:'Raw',guess:true,price:null,kind:'',url:'',ask:'',st:'wait'}));
  draw();busy(true);keep();tell(`Found ${cards.length} card${cards.length>1?'s':''}. Reading the text on ${cards.length>1?'each one':'it'}.`);
  let bad=null;
- try{find??=await fetch('data/players.json').then(r=>r.json()).then(playerFinder).catch(()=>null);const w=await reader();
+ try{await lists();const w=await reader();
   for(const c of cards){if(me!=run)return;const v=crop(c,900),x=v.getContext('2d');
    let r=readCard(lines(await w.recognize(v,{},{blocks:true})),find);if(me!=run)return;
    if(!r.player){x.filter='invert(1) grayscale(1) contrast(1.4)';x.drawImage(v,0,0);const r2=readCard(lines(await w.recognize(v,{},{blocks:true})),find);if(me!=run)return;for(const k in r2)if(!r[k]||r[k]=='Raw')r[k]=r2[k]}
-   c.name=cardName(r);c.who=r.who&&`${r.who[0]} ${r.who[1]} is in the player list: ${({C:'centre',L:'left wing',R:'right wing',D:'defence',G:'goalie',F:'forward'})[r.who[4]]||'skater'}, ${r.who[2]?'NHL '+r.who[2]+(r.who[3]?' to '+r.who[3]:' to now'):'recent NHL player'}.`;c.grade=[...$('grade').options].some(o=>o.value==r.grade)?r.grade:'Raw';c.st='ok';draw();keep()}}
+   c.name=cardName(r);const hit=look?.(c.name,1)[0];if(hit?.exact)c.name=hit.name+(r.rookie?' RC':'')+(r.serial?' '+r.serial:'');c.who=r.who&&`${r.who[0]} ${r.who[1]} is in the player list: ${({C:'centre',L:'left wing',R:'right wing',D:'defence',G:'goalie',F:'forward'})[r.who[4]]||'skater'}, ${r.who[2]?'NHL '+r.who[2]+(r.who[3]?' to '+r.who[3]:' to now'):'recent NHL player'}.`;c.grade=[...$('grade').options].some(o=>o.value==r.grade)?r.grade:'Raw';c.st='ok';draw();keep()}}
  catch(e){bad=e}
  if(me!=run)return;cards.forEach(c=>c.st='ok');busy(false);draw();keep();
  const n=cards.filter(c=>c.name).length;

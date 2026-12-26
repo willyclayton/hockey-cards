@@ -72,3 +72,32 @@ export function readCard(lines, find) {
   return out;
 }
 export const cardName = c => [c.year, c.set, c.number && '#' + c.number, c.player, c.rookie && 'RC', c.serial].filter(Boolean).join(' ');
+
+// sets: [[season, set, [[number, player], ...]], ...] from data/cards.json.
+// Returns a search over the checklist: text in, best-matching cards out.
+// A card is a candidate only if a word of the text is the player's last name.
+export function cardFinder(sets) {
+  const byLast = new Map();
+  for (const [season, set, cards] of sets) for (const [num, player] of cards) {
+    const names = player.split(' ').map(flat).filter(Boolean), k = names.at(-1); if (!k) continue;
+    if (!byLast.has(k)) byLast.set(k, []); byLast.get(k).push({ season, set, num, player, names, setWords: set.split(/\s+/).map(flat).filter(w => w.length > 1) });
+  }
+  return (text, max = 8) => {
+    const words = new Set(text.split(/[\s,]+/).map(flat).filter(Boolean)), pairs = text.split(/[\s,]+/).map(flat).filter(Boolean);
+    for (let i = 0; i < pairs.length - 1; i++) words.add(pairs[i] + pairs[i + 1]);
+    const season = text.match(/\b((?:19|20)\d{2})\s?[-–\/]\s?(\d{2})\b/), year = season ? season[1] + '-' + season[2] : (text.match(/\b(?:19|20)\d{2}\b/) || [''])[0];
+    const num = (text.match(/#\s?([A-Za-z]{0,4}-?\d+[A-Za-z]{0,3})/) || [])[1]?.toUpperCase().replace(/^0+(?=\d)/, '');
+    const alpha = pairs.filter(w => w.length > 1 && !/^(RC|YOUNG|GUNS|ROOKIE|HOCKEY|PSA|BGS|SGC|CGC)$/.test(w)), out = [];
+    for (const w of words) for (const c of byLast.get(w) || []) {
+      const first = c.names.length > 1 && c.names.slice(0, -1).every(n => words.has(n)), sameYear = year && (c.season == year || c.season.startsWith(year)), sameNum = num && c.num.toUpperCase() == num;
+      if (year && !sameYear && season) continue;
+      // A different first name beside the surname means a different player.
+      if (!first && c.names.length > 1 && alpha.some(a => a != w && !w.includes(a) && !c.setWords.includes(a))) continue;
+      const setHits = c.setWords.filter(x => words.has(x)).length;
+      out.push({ ...c, exact: !!(first && sameYear && sameNum), score: 2 + (first ? 3 : 0) + (sameYear ? 3 : 0) + (sameNum ? 4 : 0) + (num && !sameNum ? -1 : 0) + setHits / Math.max(1, c.setWords.length) * 3 });
+    }
+    const top = out.sort((a, b) => b.score - a.score || b.season.localeCompare(a.season)).filter((c, i, a) => a.findIndex(o => o.season == c.season && o.set == c.set && o.num == c.num && o.player == c.player) == i);
+    const lone = top[0]?.exact && (!top[1] || top[1].score < top[0].score);
+    return top.filter(c => c.score >= (top[0]?.score >= 5 ? 5 : 2)).slice(0, max).map((c, i) => ({ name: `${c.season} ${c.set}${c.num ? ' #' + c.num : ''} ${c.player}`, exact: lone && i == 0, score: c.score }));
+  };
+}

@@ -33,6 +33,11 @@ needs HTTPS or localhost.
   players from 1979-80 on. It fixes OCR misspellings and can fill in a first
   name when a card prints only a surname that belongs to one player. It never
   replaces a first name that is printed on the card.
+- `data/cards.json` is a checklist of 34,547 cards in 124 sets. When you open a
+  card, every checklist card for that player is listed (narrowed by any year, set
+  or number that was read) and one tap fills in the full name. If the scan read
+  the player, season and number and they point to one card, it is filled in
+  automatically.
 - Every scanned name is marked "Check this name" until you edit or confirm it.
 
 ## Pricing rules
@@ -61,12 +66,33 @@ are kept in the browser's localStorage on that device.
 - Puck Nightly open data, CC BY 4.0, https://pucknightly.com (current and recent
   players).
 
-There is no card checklist in the app: set, year and card number come only from
-what is printed on the card.
+## Checklist source and coverage
+
+`node tools/build-cards.mjs <file-list.txt> [reference.json]` rebuilds the
+checklist from the public catalog at https://github.com/jaredquinn88-byte/nhl-card-db
+(card records are read from its image filenames, plus its scraped, unverified
+reference list for sets it has no images of). That repository has no licence
+file; only the card facts are used here, none of its images.
+
+Coverage is uneven: strong for 1989-90 to 1999-00 and 2017-18 to 2025-26, thin
+for 2000 to 2016, and nothing before 1989. Base sets mostly; few inserts and no
+parallels. A card that isn't on the checklist can still be typed in by hand.
+
+## Tested on real photos
+
+Run against real photos from the nhl-card-db repository (not stored here):
+
+- 37 phone photos of single cards on a table (300 px wide, with glare): the card
+  was outlined in all 37 and the player's full name read on 23, surname on 3 more.
+- 49 catalog scans, one per set (about 250 px wide): a name was read on 14.
+
+Both sets are far smaller than a real phone photo, which should read better.
+Binder pages have only been tested with generated images.
 
 ## Known limits
 
 - OCR reads plain printed text. Stylised logos, foil, glare through sleeves and
   sideways cards often come back empty or partial, so expect to type some names.
-- The card finder needs some contrast between cards and what is behind them.
-- Tested with generated card images only, not yet with real card photos.
+- Set logos are rarely read, so the set usually comes from picking the card on
+  the checklist.
+- Loose cards at a strong angle are outlined with an upright box.
